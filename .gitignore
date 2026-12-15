@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env.local
+backend/data/
+release/
+build/backend-runtime/
+backend/node_modules/
+build/icon.ico
+acceptance-report-*/
+*.log

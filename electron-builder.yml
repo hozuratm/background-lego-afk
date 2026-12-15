@@ -1,0 +1,70 @@
+appId: com.gamewindowconsole.app
+productName: 游戏窗口控制台
+copyright: Copyright © 2026 Game Window Console
+
+directories:
+  buildResources: build
+  output: release
+
+# 应用包（app.asar）：仅渲染资源、Electron 主进程与 preload。
+# 后端随 extraResources 以真实文件放在 resources/backend，koffi.node 可被子进程按真实路径加载。
+files:
+  - dist/**
+  - electron/**
+  - index.html
+  - package.json
+  - "!tests/**"
+  - "!test/**"
+  - "!scripts/**"
+  - "!backend/**"
+  - "!build/**"
+  - "!release/**"
+  - "!src/**"
+  - "!node_modules/**"
+
+asar: true
+
+# 兜底：任何打进 asar 的原生模块都解包到 app.asar.unpacked，避免从 asar 内加载 .node。
+asarUnpack:
+  - "**/*.node"
+
+extraResources:
+  # 后端源码与 package.json（node_modules 单独复制：electron-builder 的文件匹配器会自动跳过名为 node_modules 的目录）
+  - from: build/backend-runtime
+    to: backend
+    filter:
+      - "**/*"
+      - "!node_modules/**"
+  # 运行时依赖以真实目录复制到 resources/backend/node_modules，供子进程按真实路径解析
+  - from: build/backend-runtime/node_modules/ws
+    to: backend/node_modules/ws
+  - from: build/backend-runtime/node_modules/koffi
+    to: backend/node_modules/koffi
+  - from: build/icon.ico
+    to: icon.ico
+  - from: tests/smoke.cjs
+    to: smoke/smoke.cjs
+  - from: tests/backend-smoke.cjs
+    to: smoke/backend-smoke.cjs
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  executableName: game-window-console
+
+artifactName: game-window-console-${version}-x64-setup.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 游戏窗口控制台
+  deleteAppDataOnUninstall: false
+  include: build/installer.nsh
+
+publish: null
