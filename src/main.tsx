@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Dashboard } from './Dashboard';
 import { Layouts } from './Layouts';
@@ -9,12 +9,23 @@ import { Action, Status } from './ui';
 import { useConsole } from './useConsole';
 import './style.css';
 
+const iconProps = {
+  viewBox: '0 0 20 20', width: 18, height: 18, fill: 'none', stroke: 'currentColor',
+  strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+} as const;
+const icons: Record<'dashboard' | 'layouts' | 'rules' | 'input' | 'settings', ReactNode> = {
+  dashboard: <svg {...iconProps}><rect x="2.5" y="2.5" width="6" height="6" rx="1.3" /><rect x="11.5" y="2.5" width="6" height="6" rx="1.3" /><rect x="2.5" y="11.5" width="6" height="6" rx="1.3" /><rect x="11.5" y="11.5" width="6" height="6" rx="1.3" /></svg>,
+  layouts: <svg {...iconProps}><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M2.5 7.5h15M8 7.5v9" /></svg>,
+  rules: <svg {...iconProps}><path d="M10 3a4.6 4.6 0 0 0-4.6 4.6v3.1L4 13.5h12l-1.4-2.8V7.6A4.6 4.6 0 0 0 10 3Z" /><path d="M8.1 16a2.1 2.1 0 0 0 3.8 0" /></svg>,
+  input: <svg {...iconProps}><rect x="2" y="5" width="16" height="10" rx="2" /><path d="M5 8.3h.01M8 8.3h.01M11 8.3h.01M14 8.3h.01M6.5 11.6h7" /></svg>,
+  settings: <svg {...iconProps}><path d="M3 6h7.5M14 6h3M3 10h2.5M8 10h9M3 14h6.5M13 14h4" /><circle cx="12.4" cy="6" r="1.6" /><circle cx="6.4" cy="10" r="1.6" /><circle cx="11.4" cy="14" r="1.6" /></svg>,
+};
 const pages = {
-  dashboard: { label: '总览', title: '监控总览', icon: '▦', component: Dashboard },
-  layouts: { label: '窗口布局', title: '窗口布局', icon: '▣', component: Layouts },
-  rules: { label: '监控提醒', title: '监控提醒', icon: '◈', component: Rules },
-  input: { label: '输入设备', title: '输入设备与自动挂机', icon: '◇', component: Input },
-  settings: { label: '设置与日志', title: '设置与日志', icon: '≡', component: Settings },
+  dashboard: { label: '总览', title: '监控总览', component: Dashboard },
+  layouts: { label: '窗口布局', title: '窗口布局', component: Layouts },
+  rules: { label: '监控提醒', title: '监控提醒', component: Rules },
+  input: { label: '输入设备', title: '输入设备与自动挂机', component: Input },
+  settings: { label: '设置与日志', title: '设置与日志', component: Settings },
 };
 type Page = keyof typeof pages;
 function getPage(): Page {
@@ -45,10 +56,16 @@ function App() {
 
   return <div className="shell">
     <aside className="sidebar">
-      <div className="brand"><span className="brand-icon" aria-hidden="true">▣</span>
+      <div className="brand"><span className="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="4" y="5" width="16" height="14" rx="3" fill="currentColor" opacity=".18" />
+          <rect x="5.5" y="6.5" width="13" height="11" rx="2" />
+          <path d="M5.5 10.2h13" />
+        </svg>
+      </span>
         <div><b>游戏控制台</b><small>单 PC 工作台</small></div></div>
       <nav aria-label="主导航">{Object.entries(pages).map(([key, item]) => <a key={key} href={'#/' + key}
-        aria-current={key === page ? 'page' : undefined}><span aria-hidden="true">{item.icon}</span>{item.label}</a>)}</nav>
+        aria-current={key === page ? 'page' : undefined}>{icons[key as keyof typeof icons]}{item.label}</a>)}</nav>
       <div className="sidebar-footer"><span>监控目标</span><b>堡垒之夜</b></div>
     </aside>
     <main>

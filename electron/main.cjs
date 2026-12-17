@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, net, protocol } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, nativeTheme, net, protocol } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -172,7 +172,7 @@ function run() {
       width: 1280, height: 850, minWidth: 1024, minHeight: 700,
       show: visible,
       icon: fs.existsSync(icon) ? icon : undefined,
-      backgroundColor: '#10131c', autoHideMenuBar: true,
+      backgroundColor: '#f3f3f3', autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
         sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -246,6 +246,7 @@ function run() {
   });
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(() => {
+    nativeTheme.themeSource = 'light';
     protocol.handle('game-console', request => {
       const { hostname, pathname } = new URL(request.url);
       if (hostname !== 'app' || request.method !== 'GET' ||
