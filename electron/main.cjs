@@ -20,6 +20,28 @@ if (isSmoke) {
   app.setPath('userData', path.join(app.getPath('temp'), 'game-window-console-smoke-' + process.pid));
 }
 
+// 产品名从“游戏窗口控制台”改为“堡垒之夜后台乐高挂机器”后，userData 目录随之变化；
+// 首次启动时把旧目录中的后端配置/规则/日志、桌面设置与界面本地存储迁移到新目录。
+function migrateLegacyUserData() {
+  try {
+    const appData = app.getPath('appData');
+    const legacy = path.join(appData, '游戏窗口控制台');
+    const current = app.getPath('userData');
+    if (legacy === current || fs.existsSync(current) || !fs.existsSync(legacy)) return;
+    fs.mkdirSync(current, { recursive: true });
+    for (const name of ['backend', 'desktop-settings.json', 'Local Storage']) {
+      const from = path.join(legacy, name);
+      if (!fs.existsSync(from)) continue;
+      try { fs.cpSync(from, path.join(current, name), { recursive: true }); } catch (error) {
+        console.error(`[migrate] 迁移 ${name} 失败：${error?.message || error}`);
+      }
+    }
+  } catch (error) {
+    console.error(`[migrate] 迁移旧用户数据失败：${error?.message || error}`);
+  }
+}
+if (!isSmoke) migrateLegacyUserData();
+
 // 单实例：第二个实例只唤起已有窗口，不再启动第二个后端。
 if (!app.requestSingleInstanceLock()) {
   app.quit();

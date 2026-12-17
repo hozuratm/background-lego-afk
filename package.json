@@ -1,6 +1,6 @@
 {
   "name": "game-window-console",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -35,5 +35,5 @@
   },
   "description": "单 PC 游戏窗口管理与状态监控工具（Electron 桌面前端 + 本机 Win32 后端）",
   "author": "Game Window Console",
-  "productName": "游戏窗口控制台"
+  "productName": "堡垒之夜后台乐高挂机器"
 }

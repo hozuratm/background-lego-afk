@@ -1,5 +1,5 @@
 appId: com.gamewindowconsole.app
-productName: 游戏窗口控制台
+productName: 堡垒之夜后台乐高挂机器
 copyright: Copyright © 2026 Game Window Console
 
 directories:
@@ -63,7 +63,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: 游戏窗口控制台
+  shortcutName: 堡垒之夜后台乐高挂机器
   deleteAppDataOnUninstall: false
   include: build/installer.nsh
 
