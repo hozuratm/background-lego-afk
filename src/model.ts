@@ -8,7 +8,7 @@ export const ruleLabels: Record<RuleKind, string> = {
 export const levels: Record<Level, string> = { debug: '调试', info: '信息', warn: '警告', error: '错误' };
 export const baseConfig: Config = { version: 1, refreshMs: 1500, sound: false, windowsNotifications: false, logLevel: 'info', presets: [] };
 export const baseDesktop: DesktopSettings = { autoStart: false, trayEnabled: false, minimizeToTray: false };
-export const risk = '本工具提供窗口管理、资源监控及自动输入控制。自动挂机和模拟输入可能违反游戏平台规则并导致账号受限。请在明确允许的环境中使用模拟输入。后台输入能否独立投递取决于后端与游戏支持。';
+export const risk = '本工具提供窗口管理、资源监控及自动输入控制。自动挂机和模拟输入可能违反游戏平台规则并导致账号受限。请在明确允许的环境中使用模拟输入。后台输入能否独立投递取决于游戏支持。';
 export const id = () => crypto.randomUUID();
 
 export function readLocal<T>(key: string, fallback: T): T {

@@ -95,7 +95,7 @@ export function useConsole() {
     httpApi.config().then(value => {
       if (current) setConfig(value);
     }).catch(() => {
-      if (current && !busy.current) setFeedback({ message: '无法读取后端配置，已保留本机配置', bad: true });
+      if (current && !busy.current) setFeedback({ message: '无法读取配置，已保留本机配置', bad: true });
     });
     return () => { current = false; };
   }, [connected, demo]);

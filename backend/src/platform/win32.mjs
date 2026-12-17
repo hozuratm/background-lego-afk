@@ -1161,7 +1161,7 @@ export class Win32Platform {
       "$ErrorActionPreference='Stop'",
       // 在当前用户（HKCU，无需管理员）下注册自己的通知来源，使 Toast 显示为“游戏窗口控制台”而非 PowerShell。
       `$k='HKCU:\\Software\\Classes\\AppUserModelId\\${appId}'`,
-      "if(-not (Test-Path $k)){ New-Item -Path $k -Force | Out-Null; New-ItemProperty -Path $k -Name DisplayName -Value '游戏窗口控制台' -PropertyType String -Force | Out-Null }",
+      "if(-not (Test-Path $k)){ New-Item -Path $k -Force | Out-Null; New-ItemProperty -Path $k -Name DisplayName -Value '堡垒之夜后台乐高挂机器' -PropertyType String -Force | Out-Null }",
       '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null',
       "$t=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)",
       "$n=$t.GetElementsByTagName('text')",

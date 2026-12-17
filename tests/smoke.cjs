@@ -83,14 +83,13 @@ module.exports = async function smoke(contents, desktop = true) {
   await click('启动自动挂机');
   await click('确认', 'document.querySelector("dialog")');
   await until(text('演示任务运行中'), '挂机任务未启动');
-  await go('settings', '设置与日志');
+  await go('settings', '设置');
+  const settingsText = await evaluate('document.body.innerText');
+  assert.ok(!settingsText.includes('服务连接') && !settingsText.includes('日志'), '设置页不应再显示服务连接与日志信息');
+  assert.ok(!settingsText.includes('后端'), '界面不应显示后端相关信息');
   await click('停止自动输入');
   await until(text('自动挂机已停止'), '全局停止失败');
-  await until(text('已停止演示自动挂机'), '未显示自动挂机操作日志');
-  await click('清空日志');
-  await click('确认', 'document.querySelector("dialog")');
-  await until(text('暂无符合条件的日志'), '日志未清空');
   await click('退出演示');
-  await until("!document.querySelector('.banner')", '退出演示失败');
+  await until("document.querySelector('.shell')?.dataset.demo === 'false'", '退出演示失败');
 };
 

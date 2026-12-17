@@ -87,7 +87,7 @@ export function Rules({ console: app }: { console: Console }) {
         <Check checked={app.config.sound} disabled={!!app.pending} onChange={sound => void app.run('sound', () => app.saveConfig({ ...app.config, sound }), '声音提醒设置已保存')}>声音提醒</Check>
         <Check checked={app.config.windowsNotifications} disabled={!!app.pending} onChange={windowsNotifications => void app.run('notifications', () => app.saveConfig({ ...app.config, windowsNotifications }), '系统通知设置已保存')}>Windows 系统通知</Check>
       </div>
-      <p className="muted-text">提醒由后端发送。离线时设置保存在本机。</p>
+      <p className="muted-text">离线时设置保存在本机。</p>
     </Panel>
     <Panel title="提醒历史" meta="最近 100 条">
       {!notices.length && !loading && <Empty>{connected ? '暂无提醒记录' : '连接后可查看提醒历史'}</Empty>}

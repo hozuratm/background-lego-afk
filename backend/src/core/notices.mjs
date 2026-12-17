@@ -56,7 +56,7 @@ export class NoticeService {
     if (!(config.windowsNotifications || config.sound) || !this.allowDelivery()) return;
     if (config.windowsNotifications && this.platform?.notify) {
       Promise.resolve()
-        .then(() => this.platform.notify('游戏窗口控制台', notice.message))
+        .then(() => this.platform.notify('堡垒之夜后台乐高挂机器', notice.message))
         .catch(error => this.logger?.debug(`系统通知发送失败：${error?.message || error}`));
     }
     if (config.sound && this.platform?.playSound) {

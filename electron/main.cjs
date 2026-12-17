@@ -151,7 +151,7 @@ function run() {
       console.error(`[tray] 创建托盘图标失败：${error?.message || error}`);
       return;
     }
-    tray.setToolTip('游戏窗口控制台');
+    tray.setToolTip('堡垒之夜后台乐高挂机器');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: '打开控制台', click: show },
       { label: '退出', click: () => app.quit() },
@@ -250,7 +250,7 @@ function run() {
     protocol.handle('game-console', request => {
       const { hostname, pathname } = new URL(request.url);
       if (hostname !== 'app' || request.method !== 'GET' ||
-          !/^\/(?:index\.html|assets\/[A-Za-z0-9_.-]+\.(?:js|css))$/.test(pathname)) {
+          !/^\/(?:index\.html|assets\/[A-Za-z0-9_.-]+\.(?:js|css|png|jpg|jpeg|svg|webp|ico))$/.test(pathname)) {
         return new Response(null, { status: 404 });
       }
       return net.fetch(pathToFileURL(path.join(dist, pathname.slice(1))).href);

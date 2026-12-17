@@ -196,16 +196,16 @@ export function Input({ console: app }: { console: Console }) {
         <Status tone={conflict === true ? 'warn' : conflict === false ? 'ok' : 'muted'}>
           {conflict === true ? '可能被前台窗口占用' : conflict === false ? '未发现冲突' : '输入归属未知'}
         </Status>
-        <p className="muted-text">{snapshot?.input.message ?? '占用状态由后端提供。'}</p>
+        <p className="muted-text">{snapshot?.input.message ?? '等待输入占用状态。'}</p>
       </Panel>
     </div>
     <Panel title="自动挂机与后台模拟输入" meta={<Status tone={app.automationStale ? 'warn' : running ? 'ok' : automation?.state === 'error' ? 'bad' : 'muted'}>
-      {app.automationStale ? '状态未确认' : running ? '运行中' : automation?.state === 'error' ? '异常' : automation?.supported ? '待启动' : '服务未就绪'}
+      {app.automationStale ? '状态未确认' : running ? '运行中' : automation?.state === 'error' ? '异常' : automation?.supported ? '待启动' : '未就绪'}
     </Status>}>
       <p className="risk">{risk}</p>
       {automation?.message && <p>{automation.message}</p>}
       {automation?.endsAt && <p>预计结束于 {date(automation.endsAt)}</p>}
-      {!automation?.supported && <Empty>后端连接后需要报告后台输入能力。</Empty>}
+      {!automation?.supported && <Empty>等待检测到可投递的游戏窗口。</Empty>}
       <div className="grid three">
         <Field label="输入类型"><select value={input.kind} disabled={running} onChange={event => changeKind(event.target.value)}>
           <option value="macro">键盘鼠标操作</option><option value="keyboard">键盘按键</option><option value="alternate">左右交替移动</option><option value="cycle">左右前后+空格交替</option><option value="stick">手柄摇杆</option>
@@ -273,7 +273,7 @@ export function Input({ console: app }: { console: Console }) {
           if (runId) void app.run('stop', async () => app.publishAutomation(await app.api.stopAutomation(runId)), '自动挂机已停止');
         }}>停止任务</Action>
       </div>
-      {confirm && <Confirm title="启动后台自动输入？" description={app.demo ? '演示只更新界面状态。' : '后端仅可向指定目标投递输入。请确认游戏平台规则允许此操作。'}
+      {confirm && <Confirm title="启动后台自动输入？" description="仅可向指定目标窗口投递输入。请确认游戏平台规则允许此操作。"
         onCancel={() => setConfirm(false)} onConfirm={() => {
           setConfirm(false);
           if (canStart) void app.run('start', async () => app.publishAutomation(await app.api.startAutomation(profile)), '自动挂机已启动');

@@ -108,7 +108,7 @@ export function Layouts({ console: app }: { console: Console }) {
         })}
       </Panel>
     </div>
-    {confirm && <Confirm title="尝试恢复无响应窗口？" description="后端会请求恢复窗口，操作可能失败。" onCancel={() => setConfirm(false)} onConfirm={() => {
+    {confirm && <Confirm title="尝试恢复无响应窗口？" description="系统会请求恢复窗口，操作可能失败。" onCancel={() => setConfirm(false)} onConfirm={() => {
       setConfirm(false);
       void app.run('restore', app.api.restore, '已发送恢复请求');
     }} />}

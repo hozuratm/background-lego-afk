@@ -54,11 +54,10 @@ module.exports = async function backendSmoke({ window, token, status }) {
   assert.equal(await evaluate("typeof window.desktop?.getAuthToken"), 'function');
   assert.equal(await evaluate("typeof window.require"), 'undefined', '渲染层不应暴露 Node');
   assert.equal(await evaluate("window.desktop.getAuthToken()"), token, '渲染层应能通过受限 IPC 获取本次启动的令牌');
-  await until(() => evaluate("document.body.innerText.includes('后端已连接')"), '页面未显示“后端已连接”（HTTP 带令牌请求失败）');
+  await until(() => evaluate("document.querySelector('.shell')?.dataset.connected === 'true'"), '页面未连接后端（HTTP 带令牌请求失败）');
 
   // WebSocket 带令牌连接
-  await evaluate("location.hash = '#/settings'");
-  await until(() => evaluate("document.body.innerText.includes('WebSocket 已连接')"), '页面未显示“WebSocket 已连接”');
+  await until(() => evaluate("document.querySelector('.shell')?.dataset.live === 'true'"), 'WebSocket 未连接');
 
   // 日志与页面文本不得包含完整令牌
   const logs = await get('/api/logs?limit=200', { Authorization: `Bearer ${token}` });

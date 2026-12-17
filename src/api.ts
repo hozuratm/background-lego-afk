@@ -41,7 +41,7 @@ async function request<T>(path: string, options: RequestInit = {}, format: 'json
       ...options, signal, cache: 'no-store', redirect: 'error', headers,
     });
   } catch {
-    throw new Error(timeout.aborted ? '后端请求超时' : '后端服务未连接');
+    throw new Error(timeout.aborted ? '请求超时' : '服务未连接');
   }
   if (!response.ok) {
     const err = await response.json().catch(() => null);
@@ -50,7 +50,7 @@ async function request<T>(path: string, options: RequestInit = {}, format: 'json
   }
   if (response.status === 204) return undefined as T;
   const content = format === 'blob' ? response.blob() : response.json();
-  return content.catch(() => { throw new Error('后端返回的数据格式无效'); }) as Promise<T>;
+  return content.catch(() => { throw new Error('返回的数据格式无效'); }) as Promise<T>;
 }
 
 const body = (method: string, value: unknown): RequestInit =>
