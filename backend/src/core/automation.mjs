@@ -10,7 +10,9 @@ const describeInput = input => input.kind === 'keyboard'
     ? `左右交替按键（左 ${input.leftCode} / 右 ${input.rightCode}）`
     : input.kind === 'cycle'
       ? `循环交替按键（${input.codes.join(' → ')}）`
-      : `手柄${input.side === 'left' ? '左' : '右'}摇杆 (${input.x}, ${input.y})`;
+      : input.kind === 'macro'
+        ? `键盘鼠标操作（共 ${input.steps.length} 步）`
+        : `手柄${input.side === 'left' ? '左' : '右'}摇杆 (${input.x}, ${input.y})`;
 
 /**
  * 自动挂机 / 后台输入任务管理。
@@ -79,6 +81,16 @@ export class AutomationManager {
     if (bg.supported !== true) throw badRequest('UNSUPPORTED_BACKGROUND_INPUT', bg.reason || '当前后端不支持后台输入投递');
     if (profile.input.kind === 'keyboard' && bg.supportsKeyboard !== true) {
       throw badRequest('UNSUPPORTED_INPUT', bg.keyboardReason || '当前后端不支持后台键盘按键投递');
+    }
+    if (profile.input.kind === 'macro') {
+      const needsKey = profile.input.steps.some(step => step.type === 'key');
+      const needsMouse = profile.input.steps.some(step => step.type === 'mouse');
+      if (needsKey && bg.supportsKeyboard !== true) {
+        throw badRequest('UNSUPPORTED_INPUT', bg.keyboardReason || '当前后端不支持后台键盘按键投递');
+      }
+      if (needsMouse && bg.supportsMouse !== true) {
+        throw badRequest('UNSUPPORTED_INPUT', bg.mouseReason || '当前后端不支持后台鼠标按键投递');
+      }
     }
     if (profile.input.kind === 'stick' && bg.supportsStick !== true) {
       throw badRequest('UNSUPPORTED_INPUT', bg.stickReason || '当前后端不支持后台手柄摇杆投递：需要虚拟手柄驱动');
@@ -154,6 +166,20 @@ export class AutomationManager {
       }
       bg.keyDown(run.hwnd, code);
       run.pressed = { kind: 'keyboard', code };
+    } else if (input.kind === 'macro') {
+      // 键盘鼠标操作序列：按录制顺序逐步投递（按键或鼠标左/右/中键），最后一步之后回到第一步循环。
+      const index = run.macroIndex || 0;
+      const step = input.steps[index % input.steps.length];
+      run.macroIndex = (index + 1) % input.steps.length;
+      if (step.type === 'key') {
+        if (typeof bg.keyDown !== 'function') throw new Error('键盘投递不可用');
+        bg.keyDown(run.hwnd, step.code);
+        run.pressed = { kind: 'keyboard', code: step.code };
+      } else {
+        if (typeof bg.mouseDown !== 'function') throw new Error('鼠标投递不可用');
+        bg.mouseDown(run.hwnd, step.button);
+        run.pressed = { kind: 'mouse', button: step.button };
+      }
     } else {
       if (typeof bg.stick !== 'function') throw new Error('摇杆投递不可用');
       bg.stick(run.hwnd, input.side, input.x, input.y);
@@ -178,6 +204,8 @@ export class AutomationManager {
     try {
       if (pressed.kind === 'keyboard') {
         if (typeof bg.keyUp === 'function') bg.keyUp(run.hwnd, pressed.code);
+      } else if (pressed.kind === 'mouse') {
+        if (typeof bg.mouseUp === 'function') bg.mouseUp(run.hwnd, pressed.button);
       } else if (typeof bg.stickReset === 'function') {
         bg.stickReset(run.hwnd, pressed.side);
       }

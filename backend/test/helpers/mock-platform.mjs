@@ -34,8 +34,10 @@ export class MockPlatform {
     this.background = {
       supported: options.supportsBackground !== false,
       supportsKeyboard: true,
+      supportsMouse: options.supportsMouse !== false,
       supportsStick: options.supportsStick === true,
       reason: null,
+      mouseReason: '当前后端不支持后台鼠标按键投递',
       stickReason: '当前后端不支持后台手柄摇杆投递',
       keyDown: (hwnd, code) => {
         if (this.failNextKeyDown) {
@@ -46,6 +48,12 @@ export class MockPlatform {
       },
       keyUp: (hwnd, code) => {
         this.actions.push({ type: 'keyUp', hwnd, code, at: this.clock.now() });
+      },
+      mouseDown: (hwnd, button) => {
+        this.actions.push({ type: 'mouseDown', hwnd, button, at: this.clock.now() });
+      },
+      mouseUp: (hwnd, button) => {
+        this.actions.push({ type: 'mouseUp', hwnd, button, at: this.clock.now() });
       },
       stick: (hwnd, side, x, y) => {
         this.actions.push({ type: 'stick', hwnd, side, x, y, at: this.clock.now() });

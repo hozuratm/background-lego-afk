@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Console } from './useConsole';
-import type { AutomationProfile } from './types';
+import type { AutomationProfile, MacroStep } from './types';
 import { date, risk } from './model';
 import { Action, Confirm, Empty, Field, Panel, Status } from './ui';
 
@@ -20,7 +20,10 @@ const codes: string[] = [
 const codeSet = new Set(codes);
 
 type RecordingTarget = 'code' | 'leftCode' | 'rightCode' | `cycle:${number}`;
-const initial: AutomationProfile = { input: { kind: 'keyboard', code: 'Space' }, holdMs: 100, intervalMs: 3000, durationSeconds: 300 };
+// 默认进入“键盘鼠标操作”录制模式（步骤为空，点击开始录制后采集键盘与鼠标操作）。
+const initial: AutomationProfile = { input: { kind: 'macro', steps: [] }, holdMs: 60, intervalMs: 200, durationSeconds: 300 };
+const mouseLabels = { left: '鼠标左键', right: '鼠标右键', middle: '鼠标中键' } as const;
+const macroStepLabel = (step: MacroStep) => (step.type === 'mouse' ? mouseLabels[step.button] : step.code);
 // 左右交替模式默认：先左（A）4 秒，再右（D）4 秒，中间松开 200 ms 后切换，循环执行。
 const alternateDefaults = (profile: AutomationProfile): AutomationProfile => ({
   ...profile,
@@ -47,12 +50,14 @@ const cycleDefaults = (profile: AutomationProfile): AutomationProfile => ({
 export function Input({ console: app }: { console: Console }) {
   const [profile, setProfile] = useState<AutomationProfile>(initial);
   const [recording, setRecording] = useState<RecordingTarget | null>(null);
+  const [macroRecording, setMacroRecording] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const input = profile.input;
   const { snapshot, automation } = app;
   const stick = input.kind === 'stick' ? input : null;
   const alternate = input.kind === 'alternate' ? input : null;
   const cycle = input.kind === 'cycle' ? input : null;
+  const macro = input.kind === 'macro' ? input : null;
   const cyclic = !!alternate || !!cycle;
   const running = automation?.state === 'running';
   const valid = Number.isInteger(profile.holdMs) && profile.holdMs >= 50 && profile.holdMs <= 10000 &&
@@ -61,6 +66,7 @@ export function Input({ console: app }: { console: Console }) {
     (input.kind === 'keyboard' ? codeSet.has(input.code)
       : input.kind === 'alternate' ? codeSet.has(input.leftCode) && codeSet.has(input.rightCode) && input.leftCode !== input.rightCode
       : input.kind === 'cycle' ? input.codes.length >= 2 && input.codes.length <= 8 && input.codes.every(code => codeSet.has(code)) && new Set(input.codes).size === input.codes.length
+      : input.kind === 'macro' ? input.steps.length > 0 && input.steps.every(step => (step.type === 'mouse' ? ['left', 'right', 'middle'].includes(step.button) : codeSet.has(step.code)))
       : ([input.x, input.y].every(value => Number.isFinite(value) && Math.abs(value) <= 1) && (input.x !== 0 || input.y !== 0)));
   const canStart = valid && app.connected && !!snapshot?.window && snapshot.window.responsive !== false &&
     !app.automationStale && !!automation?.supported && automation.state === 'idle';
@@ -101,6 +107,46 @@ export function Input({ console: app }: { console: Console }) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [recording]);
 
+  // 键盘鼠标操作录制：捕获键盘按键与非控制区的鼠标左/右/中键按下，步骤数量不设上限；Esc 或“停止录制”结束。
+  useEffect(() => {
+    if (!macroRecording) return;
+    const isControl = (target: EventTarget | null) => {
+      const element = target as Element | null;
+      return !!element && typeof element.closest === 'function' && !!element.closest('[data-recording-control]');
+    };
+    const addStep = (step: MacroStep) => setProfile(current => current.input.kind === 'macro'
+      ? { ...current, input: { ...current.input, steps: [...current.input.steps, step] } }
+      : current);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isControl(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (event.code === 'Escape') { setMacroRecording(false); return; }
+      if (!codeSet.has(event.code)) return;
+      addStep({ type: 'key', code: event.code });
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      if (isControl(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const button = event.button === 0 ? 'left' : event.button === 2 ? 'right' : event.button === 1 ? 'middle' : null;
+      if (!button) return;
+      addStep({ type: 'mouse', button });
+    };
+    const onContextMenu = (event: MouseEvent) => {
+      if (!isControl(event.target)) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('mousedown', onMouseDown, true);
+    window.addEventListener('contextmenu', onContextMenu, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
+      window.removeEventListener('contextmenu', onContextMenu, true);
+    };
+  }, [macroRecording]);
+
   function startRecording(target: RecordingTarget) {
     (document.activeElement as HTMLElement | null)?.blur?.();
     setRecording(target);
@@ -108,10 +154,18 @@ export function Input({ console: app }: { console: Console }) {
 
   function changeKind(next: string) {
     setRecording(null);
+    setMacroRecording(false);
     if (next === 'stick') setProfile({ ...profile, input: { kind: 'stick', side: 'left', x: 0.4, y: 0 } });
     else if (next === 'alternate') setProfile(alternateDefaults(profile));
     else if (next === 'cycle') setProfile(cycleDefaults(profile));
+    else if (next === 'macro') setProfile({ ...profile, input: { kind: 'macro', steps: [] }, holdMs: 60, intervalMs: 200 });
     else setProfile({ ...profile, input: { kind: 'keyboard', code: 'Space' } });
+  }
+
+  function removeMacroStep(index: number) {
+    setProfile(current => current.input.kind === 'macro'
+      ? { ...current, input: { ...current.input, steps: current.input.steps.filter((_, i) => i !== index) } }
+      : current);
   }
 
   const recordLabel = (target: RecordingTarget, idle: string) => recording === target ? '请按下按键…（Esc 取消）' : idle;
@@ -154,7 +208,7 @@ export function Input({ console: app }: { console: Console }) {
       {!automation?.supported && <Empty>后端连接后需要报告后台输入能力。</Empty>}
       <div className="grid three">
         <Field label="输入类型"><select value={input.kind} disabled={running} onChange={event => changeKind(event.target.value)}>
-          <option value="keyboard">键盘按键</option><option value="alternate">左右交替移动</option><option value="cycle">左右前后+空格交替</option><option value="stick">手柄摇杆</option>
+          <option value="macro">键盘鼠标操作</option><option value="keyboard">键盘按键</option><option value="alternate">左右交替移动</option><option value="cycle">左右前后+空格交替</option><option value="stick">手柄摇杆</option>
         </select></Field>
         {stick ? <>
           <Field label="摇杆"><select value={stick.side} disabled={running} onChange={event => setProfile({ ...profile, input: { ...stick, side: event.target.value as 'left' | 'right' } })}>
@@ -174,13 +228,34 @@ export function Input({ console: app }: { console: Console }) {
           {keySelect(cycle.codes[index] ?? '', code => setProfile({
             ...profile, input: { ...cycle, codes: cycle.codes.map((value, i) => (i === index ? code : value)) },
           }), `cycle:${index}`, item.record)}
-        </div></Field>) : <Field label="按键"><div className="actions">{keySelect(input.kind === 'keyboard' ? input.code : '', code => setProfile({
+        </div></Field>) : macro ? null : <Field label="按键"><div className="actions">{keySelect(input.kind === 'keyboard' ? input.code : '', code => setProfile({
           ...profile, input: { kind: 'keyboard', code },
         }), 'code', '录制按键')}</div></Field>}
-        {num('holdMs', alternate ? '每侧保持时间（50–10000 ms，默认 4000）' : cycle ? '每个按键保持时间（50–10000 ms，默认 4000）' : '保持时间（50–10000 ms）')}
-        {num('intervalMs', cyclic ? '切换周期（大于保持时间，≤60000 ms，默认 4200）' : '重复间隔（大于保持时间，≤60000 ms）')}
+        {num('holdMs', alternate ? '每侧保持时间（50–10000 ms，默认 4000）' : cycle ? '每个按键保持时间（50–10000 ms，默认 4000）' : macro ? '每步保持时间（50–10000 ms）' : '保持时间（50–10000 ms）')}
+        {num('intervalMs', cyclic ? '切换周期（大于保持时间，≤60000 ms，默认 4200）' : macro ? '步骤间隔（大于保持时间，≤60000 ms）' : '重复间隔（大于保持时间，≤60000 ms）')}
         {num('durationSeconds', '运行时限（1–14400 秒，最长 4 小时）')}
       </div>
+      {macro && <>
+        <div className="actions top-gap">
+          <button type="button" data-recording-control disabled={running} aria-pressed={macroRecording}
+            onClick={() => {
+              if (macroRecording) { setMacroRecording(false); return; }
+              setRecording(null);
+              (document.activeElement as HTMLElement | null)?.blur?.();
+              setMacroRecording(true);
+            }}>{macroRecording ? '停止录制' : '开始录制'}</button>
+          <button type="button" data-recording-control disabled={running || macroRecording || macro.steps.length === 0}
+            onClick={() => setProfile({ ...profile, input: { kind: 'macro', steps: [] } })}>清空步骤</button>
+          <span className="muted-text">共 {macro.steps.length} 步{macroRecording ? '（录制中：按键盘按键或点击鼠标左/右/中键，Esc 或“停止录制”结束）' : ''}</span>
+        </div>
+        {macro.steps.length > 0 ? <div className="stack top-gap" style={{ maxHeight: 260, overflowY: 'auto' }} data-macro-steps>
+          {macro.steps.map((step, index) => <div className="kv" key={index}>
+            <span>{index + 1}. {macroStepLabel(step)}</span>
+            <button type="button" data-recording-control disabled={running || macroRecording}
+              onClick={() => removeMacroStep(index)}>删除</button>
+          </div>)}
+        </div> : <p className="muted-text">点击“开始录制”后，在本窗口内按键盘按键或点击鼠标左/右/中键即可添加步骤，步骤数量不设上限。例如依次点击 10 次鼠标左键再按一次空格，即可组成“开 10 下枪跳一下”的循环操作。</p>}
+      </>}
       {alternate && <p className="muted-text">
         当前模式：先向 <b>左</b>（{alternate.leftCode}）移动 {profile.holdMs} ms，松开 {Math.max(0, profile.intervalMs - profile.holdMs)} ms 后向 <b>右</b>（{alternate.rightCode}）移动 {profile.holdMs} ms，如此左右循环直到运行时限或手动停止。
         {recording && ' 正在录制：请按下目标按键（Esc 取消）。'}
@@ -190,9 +265,9 @@ export function Input({ console: app }: { console: Console }) {
         {recording && ' 正在录制：请按下目标按键（Esc 取消）。'}
       </p>}
       {!cyclic && recording && <p className="muted-text">正在录制：请按下目标按键（Esc 取消）。</p>}
-      <p className="muted-text">点击“录制按键”后按下键盘上的目标键即可自动填入（Esc 取消录制）。</p>
+      {!macro && <p className="muted-text">点击“录制按键”后按下键盘上的目标键即可自动填入（Esc 取消录制）。</p>}
       <div className="actions top-gap">
-        <Action console={app} variant="primary" name="start" disabled={!canStart} onClick={() => setConfirm(true)}>启动自动挂机</Action>
+        <Action console={app} variant="primary" name="start" disabled={!canStart || macroRecording} onClick={() => setConfirm(true)}>启动自动挂机</Action>
         <Action console={app} variant="danger" name="stop" disabled={!automation?.runId} onClick={() => {
           const runId = automation?.runId;
           if (runId) void app.run('stop', async () => app.publishAutomation(await app.api.stopAutomation(runId)), '自动挂机已停止');

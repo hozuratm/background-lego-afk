@@ -95,10 +95,12 @@ export interface LiveEvent {
   type: RuleKind | 'notification' | 'automation_changed';
   notice?: Notice;
 }
+export type MacroStep = { type: 'key'; code: string } | { type: 'mouse'; button: 'left' | 'right' | 'middle' };
 export interface AutomationProfile {
   input: { kind: 'keyboard'; code: string }
     | { kind: 'alternate'; leftCode: string; rightCode: string }
     | { kind: 'cycle'; codes: string[] }
+    | { kind: 'macro'; steps: MacroStep[] }
     | { kind: 'stick'; side: 'left' | 'right'; x: number; y: number };
   holdMs: number;
   intervalMs: number;

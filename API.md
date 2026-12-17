@@ -52,7 +52,7 @@
 
 ## 自动挂机与后台输入
 
-启动示例为 `{"input":{"kind":"keyboard","code":"Space"},"holdMs":100,"intervalMs":3000,"durationSeconds":300}`。左右交替移动使用 `{"kind":"alternate","leftCode":"KeyA","rightCode":"KeyD"}` 作为 input（先按 leftCode 保持 holdMs，松开后在下一个 intervalMs 按 rightCode 保持 holdMs，左右循环；leftCode 与 rightCode 必须为不同且受支持的按键，默认界面为 A/D、holdMs=4000、intervalMs=4200）。多键循环使用 `{"kind":"cycle","codes":["KeyA","KeyD","KeyW","KeyS","Space"]}` 作为 input（按 codes 顺序依次按下，每个保持 holdMs、间隔 intervalMs 循环；2–8 个互不相同的受支持按键；界面默认左 A、右 D、前 W、后 S、空格 Space，holdMs=4000、intervalMs=4200）。摇杆请求使用 `{"kind":"stick","side":"left","x":0.4,"y":0}` 作为 input。按键使用 KeyboardEvent.code 命名。摇杆轴为 -1 至 1，两个轴不可同时为 0。保持时间 50–10000 ms，间隔严格大于保持时间且最多 60000 ms，运行时限 1–14400 秒（最长 4 小时）。后端重新验证所有字段和目标能力。
+启动示例为 `{"input":{"kind":"keyboard","code":"Space"},"holdMs":100,"intervalMs":3000,"durationSeconds":300}`。左右交替移动使用 `{"kind":"alternate","leftCode":"KeyA","rightCode":"KeyD"}` 作为 input（先按 leftCode 保持 holdMs，松开后在下一个 intervalMs 按 rightCode 保持 holdMs，左右循环；leftCode 与 rightCode 必须为不同且受支持的按键，默认界面为 A/D、holdMs=4000、intervalMs=4200）。多键循环使用 `{"kind":"cycle","codes":["KeyA","KeyD","KeyW","KeyS","Space"]}` 作为 input（按 codes 顺序依次按下，每个保持 holdMs、间隔 intervalMs 循环；2–8 个互不相同的受支持按键；界面默认左 A、右 D、前 W、后 S、空格 Space，holdMs=4000、intervalMs=4200）。键盘鼠标操作使用 `{"kind":"macro","steps":[{"type":"mouse","button":"left"},{"type":"key","code":"Space"}]}` 作为 input（按 steps 顺序循环执行，每步保持 holdMs、间隔 intervalMs；step 为 `{"type":"key","code"}` 或 `{"type":"mouse","button":"left"|"right"|"middle"}`；至少 1 步，步骤数量不设上限，仅受 1 MiB 请求体限制；界面默认 holdMs=60、intervalMs=200）。摇杆请求使用 `{"kind":"stick","side":"left","x":0.4,"y":0}` 作为 input。按键使用 KeyboardEvent.code 命名。摇杆轴为 -1 至 1，两个轴不可同时为 0。保持时间 50–10000 ms，间隔严格大于保持时间且最多 60000 ms，运行时限 1–14400 秒（最长 4 小时）。后端重新验证所有字段和目标能力。
 
 ```json
 {

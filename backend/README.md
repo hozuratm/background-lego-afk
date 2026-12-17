@@ -104,7 +104,7 @@ backend/
 | 输入设备 | `platform/win32.mjs` | Raw Input (`GetRawInputDeviceList`/`GetRawInputDeviceInfoW`) 枚举键鼠与 HID 手柄，注册表 `DeviceDesc` 取友好名；XInput 1.4/1.3/9.1.0 枚举 0–3 号手柄与粗粒度电量（有线返回 `null`）；单类枚举失败保留其他类别；输入冲突由 `computeInputForeground` 根据前台/最小化/手柄连接计算 |
 | 规则引擎 | `core/rules.mjs` | 7 种规则，边沿触发（状态从不满足→满足时提醒一次，恢复后重新武装）；资源与失焦类规则按自身 `intervalMs` 调度，**状态迁移类规则（`process_exit`/`window_hung`/`controller_disconnect`）每个监控周期都评估**，不会被长间隔漏掉；进程在两次评估之间退出并重启（PID 变化）同样提醒；每条规则有 `cooldownMs`（冷却，默认 60 s，`process_exit` 默认 0）与 `lastTriggeredAt`（最近触发时间），冷却期内的重复提醒被抑制；手柄数量没有减少（仅换槽位）不算断开；禁用会重置运行时状态避免补发旧事件 |
 | 通知与托盘 | `core/notices.mjs`、`platform/win32.mjs` | 最近 100 条提醒历史；每次提醒推送规则类型事件 + `notification` 事件；按配置用 PowerShell WinRT 发送 Windows Toast（环境变量传参避免注入；使用自己的通知来源 `GameWindowConsole.Backend`，在 `HKCU\Software\Classes\AppUserModelId` 下登记显示名，无需管理员），系统通知与声音有**全局限流**（60 秒内最多 5 次，超出只记录历史）且同时运行的 PowerShell 子进程不超过 3 个，`MessageBeep`/`PlaySound` 声音提醒；托盘与自启由 Electron 主进程负责（前端已有） |
-| 自动挂机 | `core/automation.mjs`、`platform/win32.mjs` | 单任务状态机；输入类型支持 `keyboard`（单键重复）、`alternate`（左右两键交替，如先左 A 4 秒再右 D 4 秒循环）、`cycle`（多键顺序循环，如左→右→前→后→空格）与 `stick`（Windows 后端明确不支持并返回错误）；键盘通过 `PostMessageW(WM_KEYDOWN/WM_KEYUP)` 定向投递到目标窗口句柄（不依赖前台、只影响该窗口）；停止/超时/异常/目标丢失时发送 `WM_KEYUP` 释放按键；每次状态变化推送 `automation_changed` |
+| 自动挂机 | `core/automation.mjs`、`platform/win32.mjs` | 单任务状态机；输入类型支持 `keyboard`（单键重复）、`alternate`（左右两键交替，如先左 A 4 秒再右 D 4 秒循环）、`cycle`（多键顺序循环，如左→右→前→后→空格）、`macro`（键盘鼠标操作录制序列，按步骤循环；步骤数量不设上限）与 `stick`（Windows 后端明确不支持并返回错误）；键盘通过 `PostMessageW(WM_KEYDOWN/WM_KEYUP)` 定向投递到目标窗口句柄（不依赖前台、只影响该窗口）；停止/超时/异常/目标丢失时发送 `WM_KEYUP` 释放按键；每次状态变化推送 `automation_changed` |
 | 配置/日志 | `core/store.mjs`、`core/logger.mjs` | `data/config.json`、`data/rules.json` 原子写入（重命名失败时退避重试，仍失败则原地覆盖写入，**绝不先删除原文件**）；损坏时备份为 `.corrupt-<ts>`（最多保留 5 份），配置部分有效时保留有效预设与有效字段；规则最多 100 条；日志 `debug/info/warn/error` 分级、250 ms 批量落盘、按日期命名并按大小轮转（`.1 .2 …`）、按保留天数清理，并限制单日文件数（20）与目录总容量（200 MiB）；不记录任何凭据/令牌 |
 
 ## 5. Win32 封装要点（`src/platform/win32.mjs`）
@@ -208,11 +208,11 @@ backend/
 **自动挂机约束**
 
 - 参数：`holdMs` 50–10000 整数；`intervalMs` 整数且严格大于 `holdMs`、≤60000；`durationSeconds` 1–14400 整数（最长 4 小时）；按键使用完整 `KeyboardEvent.code` 支持集合（`Space`、`KeyA–Z`、`Digit0–9`、方向键、`F1–F12` 等）；摇杆 `x/y ∈ [-1,1]` 且不能同时为 0。
-- 输入类型：`input.kind` 可为 `keyboard`（`{kind:'keyboard',code}`）、`alternate`（`{kind:'alternate',leftCode,rightCode}`，左右按键必须不同；首次向左 `leftCode`，每次松开后在下一个 `intervalMs` 切换到另一方向，各保持 `holdMs`；界面默认 `KeyA`/`KeyD`、`holdMs=4000`、`intervalMs=4200`）、`cycle`（`{kind:'cycle',codes}`，2–8 个互不相同的受支持按键按顺序循环，界面默认 左 `KeyA`→右 `KeyD`→前 `KeyW`→后 `KeyS`→空格 `Space`，`holdMs=4000`、`intervalMs=4200`）或 `stick`（`{kind:'stick',side,x,y}`）。
+- 输入类型：`input.kind` 可为 `keyboard`（`{kind:'keyboard',code}`）、`alternate`（`{kind:'alternate',leftCode,rightCode}`，左右按键必须不同；首次向左 `leftCode`，每次松开后在下一个 `intervalMs` 切换到另一方向，各保持 `holdMs`；界面默认 `KeyA`/`KeyD`、`holdMs=4000`、`intervalMs=4200`）、`cycle`（`{kind:'cycle',codes}`，2–8 个互不相同的受支持按键按顺序循环，界面默认 左 `KeyA`→右 `KeyD`→前 `KeyW`→后 `KeyS`→空格 `Space`，`holdMs=4000`、`intervalMs=4200`）、`macro`（`{kind:'macro',steps}`，每步为 `{type:'key',code}` 或 `{type:'mouse',button:'left'|'right'|'middle'}`，至少 1 步、数量不设上限；依次循环投递，每步保持 `holdMs`、间隔 `intervalMs`；界面默认 `holdMs=60`、`intervalMs=200`）或 `stick`（`{kind:'stick',side,x,y}`）。
 - 仅当平台可独立投递且存在应答正常的游戏窗口时 `supported=true`；绝不退化为全局前台输入。
 - 同一时间只允许一个任务，重复启动 409；停止必须匹配 `runId`，已结束任务的同 `runId` 停止幂等返回当前状态。
 - 目标进程退出时任务立即取消；窗口句柄变更或窗口枚举偶发失败时连续 3 次检查都找不到原窗口才取消（`state:"error"`）；手动指定了监控目标时拒绝启动（`AUTOMATION_TARGET_NOT_ALLOWED`），自动按键只作用于自动识别的游戏窗口；到期自动结束（`state:"idle", message:"已达到运行时限"`）；所有结束路径都会释放已按下的键。
-- Windows 后端：`supportsKeyboard=true`（PostMessage），`supportsStick=false`（请求摇杆返回 `400 UNSUPPORTED_INPUT`，说明需要虚拟手柄驱动）。
+- Windows 后端：`supportsKeyboard=true`（PostMessage 的 `WM_KEYDOWN`/`WM_KEYUP` 窗口消息）、`supportsMouse=true`（PostMessage 的 `WM_LBUTTON*`/`WM_RBUTTON*`/`WM_MBUTTON*` 窗口消息，点击坐标为窗口客户区中心）、`supportsStick=false`（请求摇杆返回 `400 UNSUPPORTED_INPUT`，说明需要虚拟手柄驱动）。
 
 ## 7. 配置文件格式
 
@@ -276,14 +276,14 @@ npm install
 npm test
 ```
 
-共 73 个用例（`node --test`，均可在无游戏、无手柄的本机运行）：
+共 75 个用例（`node --test`，均可在无游戏、无手柄的本机运行）：
 
 | 文件 | 覆盖 |
 | --- | --- |
 | `test/validation.test.mjs` | 窗口矩形校验、布局校验（负坐标/虚拟桌面/目标显示器/宽高/激活参数）、配置校验（版本/间隔/预设重复/名称/ID）、规则校验、自动挂机参数校验、limit/level 解析、按键映射 |
 | `test/rules.test.mjs` | 7 类规则的边沿触发、阈值边界与恢复重新武装、失焦阈值与重复抑制、手柄断开（单个/多个/基线/已断开标记）、RuleEngine 按 `intervalMs` 调度、禁用重置不补发 |
 | `test/logger-config.test.mjs` | ConfigStore 默认值/保存/重载/损坏回退、RuleStore CRUD/持久化/跳过无效项、Logger 级别过滤/倒序/导出/清空、文件大小滚动、按天清理 |
-| `test/automation.test.mjs` | 任务状态与 supported 说明、重复启动 409、按键循环与释放、左右交替模式（先左后右各保持设定时间并循环、停止释放）、多键循环模式（左→右→前→后→空格顺序循环、停止释放）、runId 校验与幂等停止、到期自动结束、目标退出/窗口句柄变更取消、投递失败错误态、摇杆平台归中 |
+| `test/automation.test.mjs` | 任务状态与 supported 说明、重复启动 409、按键循环与释放、左右交替模式（先左后右各保持设定时间并循环、停止释放）、多键循环模式（左→右→前→后→空格顺序循环、停止释放）、键盘鼠标操作模式（10 次左键 + 空格顺序循环、停止释放、平台无鼠标能力时拒绝）、runId 校验与幂等停止、到期自动结束、目标退出/窗口句柄变更取消、投递失败错误态、摇杆平台归中 |
 | `test/integration.test.mjs` | 使用 MockPlatform + 假时钟模拟：进程启动/退出、窗口最小化/恢复/前台切换/无响应、资源阈值触发（CPU/内存/GPU，含 null 不触发）、手柄连接/断开、通知与声音配置、设备枚举失败保留旧数据、资源历史 |
 | `test/hardening.test.mjs` | 规则冷却与重启检测、状态迁移规则不受间隔限制、通知限流、监控暂停/目标/统计/细分事件/休眠重置/标题脱敏、窗口操作互斥、原子写与配置抢救、规则上限、日志批量刷盘与文件数上限、访问令牌、WebSocket 令牌/Host/连接数上限、`Win32Platform` 只读冒烟（Windows） |
 | `test/api.test.mjs` | 真实 HTTP/WebSocket 服务（随机端口）：安全校验（标记头/Origin/CORS 预检/Host/413）、全部接口成功与错误路径、规则/配置持久化、日志导出清空、自动挂机 HTTP 流程、WS 推送规则提醒与 automation_changed、非法 Origin 拒绝 |

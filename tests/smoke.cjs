@@ -60,6 +60,21 @@ module.exports = async function smoke(contents, desktop = true) {
   await click('录制前移键');
   await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT', key: 't', bubbles: true }))");
   await until("[...document.querySelectorAll('select')].filter(s => s.value === 'KeyT').length === 1", '五键模式录制失败');
+  // 键盘鼠标操作：默认录制模式，可录制键盘与鼠标，步骤数量不设上限
+  await setSelect(modeFinder, 'macro');
+  await until(text('点击“开始录制”'), '未切换到键盘鼠标操作模式');
+  assert.equal(await evaluate("[...document.querySelectorAll('input[type=number]')].map(i => i.value).join(',')"), '60,200,300', '键盘鼠标操作默认 60/200/300');
+  await click('开始录制');
+  for (let i = 0; i < 10; i += 1) {
+    await evaluate("window.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))");
+  }
+  await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }))");
+  await until(text('共 11 步'), '键盘鼠标操作录制步骤数不正确');
+  await click('停止录制');
+  const macroText = await evaluate('document.body.innerText');
+  assert.ok(macroText.includes('鼠标左键') && macroText.includes('Space'), '未显示录制的鼠标与键盘步骤');
+  await click('删除');
+  await until(text('共 10 步'), '删除录制步骤失败');
   // 切回单键模式，继续原有启动/停止流程
   await setSelect(modeFinder, 'keyboard');
   await click('启动自动挂机');

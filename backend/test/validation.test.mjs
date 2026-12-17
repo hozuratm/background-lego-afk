@@ -120,6 +120,17 @@ test('validateAutomationProfile 接受键盘、左右交替与摇杆配置', () 
     validateAutomationProfile({ input: { kind: 'cycle', codes: ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space'] }, holdMs: 4000, intervalMs: 4200, durationSeconds: 14400 }),
     { input: { kind: 'cycle', codes: ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space'] }, holdMs: 4000, intervalMs: 4200, durationSeconds: 14400 },
   );
+  const macroSteps = [...Array.from({ length: 10 }, () => ({ type: 'mouse', button: 'left' })), { type: 'key', code: 'Space' }];
+  assert.deepEqual(
+    validateAutomationProfile({ input: { kind: 'macro', steps: macroSteps }, holdMs: 60, intervalMs: 200, durationSeconds: 14400 }),
+    { input: { kind: 'macro', steps: macroSteps }, holdMs: 60, intervalMs: 200, durationSeconds: 14400 },
+  );
+  // 步骤数量不设上限：大量步骤同样接受
+  const manySteps = Array.from({ length: 500 }, (_, i) => (i % 2 ? { type: 'mouse', button: 'right' } : { type: 'key', code: 'KeyR' }));
+  assert.equal(
+    validateAutomationProfile({ input: { kind: 'macro', steps: manySteps }, holdMs: 60, intervalMs: 200, durationSeconds: 300 }).input.steps.length,
+    500,
+  );
   assert.deepEqual(
     validateAutomationProfile({ input: { kind: 'stick', side: 'left', x: 0.4, y: 0 }, holdMs: 50, intervalMs: 60, durationSeconds: 1 }),
     { input: { kind: 'stick', side: 'left', x: 0.4, y: 0 }, holdMs: 50, intervalMs: 60, durationSeconds: 1 },
@@ -141,6 +152,12 @@ test('validateAutomationProfile 拒绝越界与非法输入', () => {
   assert.throws(() => validateAutomationProfile(withInput({ kind: 'cycle', codes: ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'MouseLeft'] })), /按键代码/);
   assert.throws(() => validateAutomationProfile(withInput({ kind: 'cycle', codes: ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'Enter', 'Tab', 'KeyQ', 'KeyE'] })), /2–8/);
   assert.throws(() => validateAutomationProfile(withInput({ kind: 'cycle', codes: 'KeyA,KeyD' })), /2–8/);
+  assert.throws(() => validateAutomationProfile(withInput({ kind: 'macro', steps: [] })), /至少需要录制一步/);
+  assert.throws(() => validateAutomationProfile(withInput({ kind: 'macro', steps: 'KeyA' })), /至少需要录制一步/);
+  assert.throws(() => validateAutomationProfile(withInput({ kind: 'macro', steps: [null] })), /第 1 步格式无效/);
+  assert.throws(() => validateAutomationProfile(withInput({ kind: 'macro', steps: [{ type: 'key', code: 'MouseLeft' }] })), /第 1 步不支持的按键代码/);
+  assert.throws(() => validateAutomationProfile(withInput({ kind: 'macro', steps: [{ type: 'mouse', button: 'back' }] })), /第 1 步不支持的鼠标按键/);
+  assert.throws(() => validateAutomationProfile(withInput({ kind: 'macro', steps: [{ type: 'wheel', delta: 1 }] })), /第 1 步操作类型/);
   assert.throws(() => validateAutomationProfile({ input: { kind: 'alternate', leftCode: 'KeyA', rightCode: 'KeyD' }, holdMs: 4000, intervalMs: 4000, durationSeconds: 60 }), /重复间隔/);
   assert.throws(() => validateAutomationProfile(withInput({ kind: 'stick', side: 'left', x: 1.1, y: 0 })), /-1 至 1/);
   assert.throws(() => validateAutomationProfile(withInput({ kind: 'stick', side: 'middle', x: 0.5, y: 0 })), /left 或 right/);

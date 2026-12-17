@@ -82,6 +82,15 @@ const GA_ROOT = 2;
 const MONITORINFOF_PRIMARY = 1;
 const WM_KEYDOWN = 0x0100;
 const WM_KEYUP = 0x0101;
+const WM_LBUTTONDOWN = 0x0201;
+const WM_LBUTTONUP = 0x0202;
+const WM_RBUTTONDOWN = 0x0204;
+const WM_RBUTTONUP = 0x0205;
+const WM_MBUTTONDOWN = 0x0207;
+const WM_MBUTTONUP = 0x0208;
+const MK_LBUTTON = 0x0001;
+const MK_RBUTTON = 0x0002;
+const MK_MBUTTON = 0x0010;
 const DWM_EXTENDED_FRAME_BOUNDS = 9;
 const TH32CS_SNAPPROCESS = 0x00000002;
 // 仅申请最小的进程访问权限：绝不申请 PROCESS_VM_READ / PROCESS_QUERY_INFORMATION 等可读取游戏内存的权限。
@@ -119,6 +128,7 @@ const IsWindow = user32.func('bool __stdcall IsWindow(uintptr_t hWnd)');
 const IsIconic = user32.func('bool __stdcall IsIconic(uintptr_t hWnd)');
 const IsZoomed = user32.func('bool __stdcall IsZoomed(uintptr_t hWnd)');
 const GetWindowRect = user32.func('bool __stdcall GetWindowRect(uintptr_t hWnd, _Out_ RECT *rect)');
+const GetClientRect = user32.func('bool __stdcall GetClientRect(uintptr_t hWnd, _Out_ RECT *rect)');
 const GetWindowPlacement = user32.func('bool __stdcall GetWindowPlacement(uintptr_t hWnd, _Inout_ WINDOWPLACEMENT *pl)');
 const GetWindowLongPtrW = user32.func('intptr_t __stdcall GetWindowLongPtrW(uintptr_t hWnd, int idx)');
 const IsHungAppWindow = user32.func('bool __stdcall IsHungAppWindow(uintptr_t hWnd)');
@@ -466,12 +476,16 @@ export class Win32Platform {
     this.background = {
       supported: true,
       supportsKeyboard: true,
+      supportsMouse: true,
       supportsStick: false,
       reason: null,
       keyboardReason: null,
+      mouseReason: null,
       stickReason: '当前后端不支持后台手柄摇杆投递：标准 XInput 只能影响系统全局手柄状态，无法定向投递到指定窗口；需要虚拟手柄驱动。',
       keyDown: (hwnd, code) => this.postKey(hwnd, code, true),
       keyUp: (hwnd, code) => this.postKey(hwnd, code, false),
+      mouseDown: (hwnd, button) => this.postMouse(hwnd, button, true),
+      mouseUp: (hwnd, button) => this.postMouse(hwnd, button, false),
     };
   }
 
@@ -1106,6 +1120,33 @@ export class Win32Platform {
     if (!down) lParam = (lParam | 0xc0000000) >>> 0;
     const ok = PostMessageW(hwnd, down ? WM_KEYDOWN : WM_KEYUP, vk, lParam);
     if (!ok) throw this.explainFailure(hwnd, '向目标窗口投递消息失败');
+    return true;
+  }
+
+  postMouse(hwnd, button, down) {
+    if (!hwnd || !IsWindow(hwnd)) throw new Error('目标窗口已失效');
+    const table = {
+      left: { down: WM_LBUTTONDOWN, up: WM_LBUTTONUP, flag: MK_LBUTTON },
+      right: { down: WM_RBUTTONDOWN, up: WM_RBUTTONUP, flag: MK_RBUTTON },
+      middle: { down: WM_MBUTTONDOWN, up: WM_MBUTTONUP, flag: MK_MBUTTON },
+    };
+    const entry = table[button];
+    if (!entry) throw new Error('不支持的鼠标按键');
+    // 以客户区中心作为点击坐标（仅通过窗口消息投递，不使用全局 SendInput / mouse_event）。
+    const rect = {};
+    let x = 0;
+    let y = 0;
+    if (GetClientRect(hwnd, rect)) {
+      const width = rect.right - rect.left;
+      const height = rect.bottom - rect.top;
+      if (width > 0 && height > 0) {
+        x = Math.floor(width / 2);
+        y = Math.floor(height / 2);
+      }
+    }
+    const lParam = ((y & 0xffff) << 16) | (x & 0xffff);
+    const ok = PostMessageW(hwnd, down ? entry.down : entry.up, down ? entry.flag : 0, lParam);
+    if (!ok) throw this.explainFailure(hwnd, '向目标窗口投递鼠标消息失败');
     return true;
   }
 

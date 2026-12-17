@@ -242,6 +242,51 @@ test('多键循环模式：按左→右→前→后→空格的顺序交替并�
   assert.ok(profile.input.codes.includes(last.code), '停止时应释放当前按下的按键');
 });
 
+test('键盘鼠标操作模式：10 次左键后按一次空格，按顺序循环并在停止时释放', async t => {
+  const { backend, platform } = await setup(t);
+  platform.startGame();
+  await backend.tick();
+  const steps = [...Array.from({ length: 10 }, () => ({ type: 'mouse', button: 'left' })), { type: 'key', code: 'Space' }];
+  const waitFor = async (predicate, label, timeoutMs = 6000) => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (predicate()) return;
+      await sleep(15);
+    }
+    assert.fail('等待超时：' + label + '，实际 ' + JSON.stringify(platform.actions.map(a => a.type + ':' + (a.button || a.code || ''))));
+  };
+  const run = backend.automation.start({ input: { kind: 'macro', steps }, holdMs: 50, intervalMs: 80, durationSeconds: 10 });
+  assert.equal(run.state, 'running');
+  await waitFor(() => platform.actions.length >= 22, '完成 10 次左键 + 1 次空格');
+  const expected = [
+    ...Array.from({ length: 10 }, () => ['mouseDown:left', 'mouseUp:left']).flat(),
+    'keyDown:Space', 'keyUp:Space',
+  ];
+  assert.deepEqual(platform.actions.slice(0, 22).map(a => a.type + ':' + (a.button || a.code)), expected);
+  assert.ok(platform.actions.every(a => a.hwnd === platform.window.hwnd));
+  backend.automation.stop(run.runId);
+  const last = platform.actions[platform.actions.length - 1];
+  assert.ok(last.type === 'mouseUp' || last.type === 'keyUp', '停止时应释放当前按下的按键或鼠标键');
+  const countAfterStop = platform.actions.length;
+  await sleep(160);
+  assert.equal(platform.actions.length, countAfterStop, '停止后不应继续投递');
+});
+
+test('平台不支持后台鼠标时，含鼠标步骤的键盘鼠标操作被拒绝，纯键盘操作仍可启动', async t => {
+  const { backend, platform } = await setup(t, { supportsMouse: false });
+  platform.startGame();
+  await backend.tick();
+  await assert.rejects(async () => backend.automation.start({
+    input: { kind: 'macro', steps: [{ type: 'mouse', button: 'left' }] }, holdMs: 50, intervalMs: 80, durationSeconds: 5,
+  }), err => err.status === 400 && err.code === 'UNSUPPORTED_INPUT');
+  const run = backend.automation.start({
+    input: { kind: 'macro', steps: [{ type: 'key', code: 'KeyR' }] }, holdMs: 50, intervalMs: 80, durationSeconds: 5,
+  });
+  assert.equal(run.state, 'running');
+  assert.deepEqual([platform.actions[0].type, platform.actions[0].code], ['keyDown', 'KeyR']);
+  backend.automation.stop(run.runId);
+});
+
 test('支持虚拟摇杆的平台：摇杆按下并在停止时归中', async t => {
   const { backend, platform } = await setup(t, { supportsStick: true });
   platform.startGame();

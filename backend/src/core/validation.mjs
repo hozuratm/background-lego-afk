@@ -163,6 +163,24 @@ export function validateAutomationProfile(profile) {
     if (!input.codes.every(isSupportedKeyCode)) throw invalidAutomation('不支持的按键代码');
     if (new Set(input.codes).size !== input.codes.length) throw invalidAutomation('交替按键列表不能包含重复按键');
     normalizedInput = { kind: 'cycle', codes: [...input.codes] };
+  } else if (input.kind === 'macro') {
+    // 键盘鼠标操作录制序列：步骤数量不设上限（仅受请求体 1 MiB 限制）。
+    if (!Array.isArray(input.steps) || input.steps.length === 0) throw invalidAutomation('键盘鼠标操作至少需要录制一步');
+    normalizedInput = {
+      kind: 'macro',
+      steps: input.steps.map((step, index) => {
+        if (!isPlainObject(step)) throw invalidAutomation(`第 ${index + 1} 步格式无效`);
+        if (step.type === 'key') {
+          if (!isSupportedKeyCode(step.code)) throw invalidAutomation(`第 ${index + 1} 步不支持的按键代码`);
+          return { type: 'key', code: step.code };
+        }
+        if (step.type === 'mouse') {
+          if (!['left', 'right', 'middle'].includes(step.button)) throw invalidAutomation(`第 ${index + 1} 步不支持的鼠标按键`);
+          return { type: 'mouse', button: step.button };
+        }
+        throw invalidAutomation(`第 ${index + 1} 步操作类型必须为 key 或 mouse`);
+      }),
+    };
   } else if (input.kind === 'stick') {
     if (input.side !== 'left' && input.side !== 'right') throw invalidAutomation('摇杆方向必须为 left 或 right');
     const { x, y } = input;
@@ -173,7 +191,7 @@ export function validateAutomationProfile(profile) {
     if (x === 0 && y === 0) throw invalidAutomation('摇杆轴不能同时为 0');
     normalizedInput = { kind: 'stick', side: input.side, x, y };
   } else {
-    throw invalidAutomation('输入类型必须为 keyboard、alternate、cycle 或 stick');
+    throw invalidAutomation('输入类型必须为 keyboard、alternate、cycle、macro 或 stick');
   }
   const { holdMs, intervalMs, durationSeconds } = profile;
   if (!isInt(holdMs) || holdMs < 50 || holdMs > 10000) throw invalidAutomation('保持时间必须为 50–10000 毫秒的整数');
